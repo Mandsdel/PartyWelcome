@@ -61,7 +61,8 @@ local function passengerName(target)
     if type(target) ~= "string" or target == "" then
         return nil
     end
-    if target == "target" or target == "player" or target:match("^party[1-4]$") then
+    if target == "target" or target == "player" or target:match("^party[1-4]$")
+        or target:match("^raid%d+$") then
         target = UnitName(target)
     end
     if type(target) == "string" and target ~= "" then
@@ -70,7 +71,6 @@ local function passengerName(target)
 end
 
 local function announce(target)
-    if type(IsInRaid) == "function" and IsInRaid() then return end
     if type(GetNumGroupMembers) ~= "function" or GetNumGroupMembers() < 2 then return end
 
     target = passengerName(target)
@@ -95,7 +95,8 @@ local function announce(target)
     if #message > 255 then
         return
     end
-    SendChatMessage(message, "PARTY")
+    local channel = type(IsInRaid) == "function" and IsInRaid() and "RAID" or "PARTY"
+    SendChatMessage(message, channel)
     return true
 end
 

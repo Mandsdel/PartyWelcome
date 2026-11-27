@@ -1,7 +1,6 @@
 local scripts = {}
 local inRaid, groupSize = false, 1
-local identities, messages = {}, {}
-local raidReads = 0
+local identities, messages, channels = {}, {}, {}
 local playerClass = "WARRIOR"
 local randomIndex = 1
 local expectedChoices = 30
@@ -18,13 +17,13 @@ IsInRaid = function() return inRaid end
 GetTime = function() return currentTime end
 UnitClass = function() return playerClass, playerClass end
 UnitGUID = function(unit)
-    if unit:match("^raid") then raidReads = raidReads + 1 end
     return unit == "player" and "player" or identities[unit]
 end
 UnitIsUnit = function() return false end
 SendChatMessage = function(message, channel)
-    assert(type(message) == "string" and channel == "PARTY")
+    assert(type(message) == "string" and (channel == "PARTY" or channel == "RAID"))
     messages[#messages + 1] = message
+    channels[#channels + 1] = channel
 end
 math.random = function(count)
     assert(count == expectedChoices, "Unexpected number of greeting choices: " .. count)
@@ -75,7 +74,7 @@ event("GROUP_ROSTER_UPDATE")
 inRaid, groupSize = true, 20
 event("GROUP_ROSTER_UPDATE")
 tick(2)
-assert(raidReads == 0 and #messages == 2 and not scripts.OnUpdate)
+assert(#messages == 2 and not scripts.OnUpdate)
 inRaid, groupSize = false, 4
 event("GROUP_ROSTER_UPDATE")
 tick(2)
@@ -171,5 +170,42 @@ event("GROUP_ROSTER_UPDATE")
 expectedChoices, randomIndex = 60, 1
 tick(2)
 assert(messages[#messages] ~= "Hello, everyone!")
+
+-- Joining a raid sends one hi to raid chat, not welcomes for later arrivals.
+groupSize, identities = 1, {}
+event("GROUP_ROSTER_UPDATE")
+currentTime = currentTime + 10
+expectedChoices, randomIndex = 30, 1
+inRaid, groupSize = true, 3
+identities.raid1, identities.raid2, identities.raid3 = "player", "raid-member-1", "raid-member-2"
+event("GROUP_ROSTER_UPDATE")
+event("GROUP_ROSTER_UPDATE")
+tick(2)
+local count = #messages
+assert(messages[count] == PartyWelcomeHallos[playerClass][1] and channels[count] == "RAID")
+groupSize, identities.raid4 = 4, "raid-member-3"
+event("GROUP_ROSTER_UPDATE")
+tick(2)
+assert(#messages == count)
+
+-- A custom greeting also uses raid chat, and leaving cancels a queued hi.
+inRaid, groupSize, identities = false, 1, {}
+event("GROUP_ROSTER_UPDATE")
+currentTime = currentTime + 10
+PartyWelcomeDB.basicGreeting = "Hello, raid!"
+inRaid, groupSize, identities.raid1 = true, 2, "raid-member"
+event("GROUP_ROSTER_UPDATE")
+tick(2)
+assert(messages[#messages] == "Hello, raid!" and channels[#channels] == "RAID")
+count = #messages
+inRaid, groupSize, identities = false, 1, {}
+event("GROUP_ROSTER_UPDATE")
+currentTime = currentTime + 10
+inRaid, groupSize, identities.raid1 = true, 2, "raid-member"
+event("GROUP_ROSTER_UPDATE")
+inRaid, groupSize, identities = false, 1, {}
+event("GROUP_ROSTER_UPDATE")
+tick(2)
+assert(#messages == count)
 
 print("PartyWelcome core checks passed")

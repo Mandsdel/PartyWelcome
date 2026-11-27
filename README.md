@@ -1,16 +1,19 @@
 # PartyWelcome
 
-PartyWelcome is a World of Warcraft Forever add-on that automatically welcomes new party members in party chat. It picks a random greeting themed around **your character's class**, and sends one message two seconds after the join. There are 60 English "welcomes" per class (used when someone joins your party, in `Core.lua` and `ExtraGreetings.lua`) and 30 English "hi" messages per class (used when you join someone else's party, in `Hallos.lua` and `ExtraGreetings.lua`). Only one message is sent per join, with a 10 second cooldown between messages. If the member leaves or the party becomes a raid before then, the greeting is cancelled.
+PartyWelcome is a World of Warcraft Forever add-on that automatically welcomes new party members in party chat and says hi when you join a raid in raid chat. It picks a random greeting themed around **your character's class**, and sends one message two seconds after the join. There are 60 English "welcomes" per class (used when someone joins your party, in `Core.lua` and `ExtraGreetings.lua`) and 30 English "hi" messages per class (used when you join someone else's party or a raid, in `Hallos.lua` and `ExtraGreetings.lua`). Only one message is sent per join, with a 10 second cooldown between messages. If the member leaves or the group changes type before then, the greeting is cancelled.
 
-Under **Options > AddOns > PartyWelcome**, enter and save a basic hello message to use it for both hi and welcome messages. Clear the field and save to return to the original random greetings; those messages are never overwritten. The message is saved per character and must fit within 255 bytes. Disable the add-on to stop greetings. The add-on does not greet members already present when you log in or reload, and it does not send messages while you are in a raid.
+Under **Options > AddOns > PartyWelcome**, enter and save a basic hello message to use it for both hi and welcome messages. Clear the field and save to return to the original random greetings; those messages are never overwritten. The message is saved per character and must fit within 255 bytes. Disable the add-on to stop greetings. The add-on does not greet members already present when you log in or reload.
 
-Raid rosters are not scanned. Returning from a raid establishes a new party
-baseline without greeting existing members; subsequent party joins are greeted.
+Joining a raid from solo triggers a hi; other players joining the raid and
+converting an existing party to a raid do not trigger greetings. Returning
+from a raid establishes a new party baseline without greeting existing members;
+subsequent party joins are greeted.
 
-When a Warlock begins channeling Ritual of Summoning in a party, PartyWelcome sends
+When a Warlock begins channeling Ritual of Summoning in a party or raid, PartyWelcome sends
 a randomly selected portal announcement from 50 choices, naming the passenger and the
 Warlock's current zone. The announcement does not mean the ritual completed or
-the passenger accepted. It is not sent in a raid or without a party. If the
+the passenger accepted. It uses party chat in a party and raid chat in a raid,
+and is not sent without a group. If the
 passenger or zone cannot be identified, no announcement is sent.
 Warlocks can enable **Basic Summon Message** in the same options page to use
 `<target> is being summoned to <zone>. Please click the portal to assist`

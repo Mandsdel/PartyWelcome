@@ -477,15 +477,17 @@ end
 
 local previousMembers
 local previousWasRaid = false
+local previousWasGrouped = false
 local ready = false
 local pendingGreetings = {}
 local pendingKind
 local frame = CreateFrame("Frame")
 
 local function sendGreeting(kind)
+    local channel = type(IsInRaid) == "function" and IsInRaid() and "RAID" or "PARTY"
     if type(PartyWelcomeDB) == "table" and type(PartyWelcomeDB.basicGreeting) == "string"
         and PartyWelcomeDB.basicGreeting:match("%S") and #PartyWelcomeDB.basicGreeting <= 255 then
-        SendChatMessage(PartyWelcomeDB.basicGreeting, "PARTY")
+        SendChatMessage(PartyWelcomeDB.basicGreeting, channel)
         return
     end
     local _, class = UnitClass("player")
@@ -495,7 +497,7 @@ local function sendGreeting(kind)
         print("|cff00bfffPartyWelcome:|r No greetings available for your class.")
         return
     end
-    SendChatMessage(choices[math.random(#choices)], "PARTY")
+    SendChatMessage(choices[math.random(#choices)], channel)
 end
 
 local GREETING_COOLDOWN = 10
@@ -550,20 +552,16 @@ local function collectMembers()
     end
 
     local inRaid = type(IsInRaid) == "function" and IsInRaid() or false
-    if inRaid then
-        return members, false, true
-    end
-
     local groupSize = GetNumGroupMembers()
     if type(groupSize) ~= "number" or groupSize < 2 then
-        return members, false, false
+        return members, false, inRaid
     end
 
-    local count = math.min(groupSize - 1, 4)
+    local count = inRaid and groupSize or math.min(groupSize - 1, 4)
     local playerGuid = type(UnitGUID) == "function" and UnitGUID("player")
 
     for index = 1, count do
-        local unit = "party" .. index
+        local unit = (inRaid and "raid" or "party") .. index
         local isPlayer = type(UnitIsUnit) == "function" and UnitIsUnit(unit, "player")
         local identity = getMemberIdentity(unit)
 
@@ -572,7 +570,7 @@ local function collectMembers()
         end
     end
 
-    return members, true, false
+    return members, true, inRaid
 end
 
 local function isPlayerLeader()
@@ -586,15 +584,21 @@ local function isPlayerLeader()
 end
 
 local function updateRoster(announceNewMembers)
-    local members, isParty, inRaid = collectMembers()
+    local members, isGrouped, inRaid = collectMembers()
 
     for identity in pairs(pendingGreetings) do
-        if not announceNewMembers or not isParty or previousWasRaid or not members[identity] then
+        if not announceNewMembers or not isGrouped or previousWasRaid ~= inRaid or not members[identity] then
             pendingGreetings[identity] = nil
         end
     end
 
-    if announceNewMembers and isParty and not previousWasRaid and previousMembers ~= nil then
+    if announceNewMembers and isGrouped and inRaid and not previousWasRaid
+        and not previousWasGrouped and previousMembers ~= nil then
+        for identity in pairs(members) do
+            pendingGreetings[identity] = 2
+        end
+        if next(pendingGreetings) then pendingKind = "hallo" end
+    elseif announceNewMembers and isGrouped and not inRaid and not previousWasRaid and previousMembers ~= nil then
         local joinedOthers = next(previousMembers) == nil and not isPlayerLeader()
         for identity in pairs(members) do
             if not previousMembers[identity] then
@@ -608,6 +612,7 @@ local function updateRoster(announceNewMembers)
     frame:SetScript("OnUpdate", next(pendingGreetings) and updatePending or nil)
     previousMembers = members
     previousWasRaid = inRaid
+    previousWasGrouped = isGrouped
 end
 
 frame:RegisterEvent("PLAYER_LOGIN")

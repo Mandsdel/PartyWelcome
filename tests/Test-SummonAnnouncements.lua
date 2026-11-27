@@ -1,4 +1,4 @@
-local scripts, events, messages = {}, {}, {}
+local scripts, events, messages, channels = {}, {}, {}, {}
 local class, raid, groupSize, zone = "WARLOCK", false, 2, "Durotar"
 local selectedIndex = 1
 local targetName
@@ -13,14 +13,16 @@ UnitClass = function() return class, class end
 UnitName = function(unit)
     if unit == "player" then return "Caster" end
     if unit == "party1" then return "Passenger" end
+    if unit == "raid2" then return "Raid Passenger" end
     if unit == "target" then return targetName end
 end
 GetNumGroupMembers = function() return groupSize end
 IsInRaid = function() return raid end
 GetZoneText = function() return zone end
 SendChatMessage = function(message, channel)
-    assert(channel == "PARTY")
+    assert(channel == "PARTY" or channel == "RAID")
     messages[#messages + 1] = message
+    channels[#channels + 1] = channel
 end
 print = function() error("Summon failures must not produce chat output") end
 math.random = function(count)
@@ -124,9 +126,13 @@ event("UNIT_SPELLCAST_SENT", "player", "Someone Else", "different", 686)
 event("UNIT_SPELLCAST_START", "player", "interrupted", 698)
 assert(#messages == count)
 
-event("UNIT_SPELLCAST_SENT", "player", "Passenger", "raid", 698)
 raid = true
+event("UNIT_SPELLCAST_SENT", "player", "raid2", "raid", 698)
 event("UNIT_SPELLCAST_START", "player", "raid", 698)
+event("UNIT_SPELLCAST_CHANNEL_START", "player", "raid", 698)
+assert(#messages == count + 1 and channels[#channels] == "RAID")
+assert(messages[#messages]:find("Raid Passenger", 1, true))
+count = #messages
 raid = false
 groupSize = 1
 event("UNIT_SPELLCAST_SENT", "player", "Passenger", "solo", 698)
@@ -144,7 +150,15 @@ PartyWelcomeDB = { basicSummon = true }
 event("UNIT_SPELLCAST_SENT", "player", "Passenger", "basic", 698)
 event("UNIT_SPELLCAST_START", "player", "basic", 698)
 assert(messages[#messages] == "Passenger is being summoned to Durotar. Please click the portal to assist")
+assert(channels[#channels] == "PARTY")
 count = #messages
+raid = true
+event("UNIT_SPELLCAST_SENT", "player", "Passenger", "raid-basic", 698)
+event("UNIT_SPELLCAST_START", "player", "raid-basic", 698)
+assert(#messages == count + 1 and channels[#channels] == "RAID")
+assert(messages[#messages] == "Passenger is being summoned to Durotar. Please click the portal to assist")
+count = #messages
+raid = false
 PartyWelcomeDB.basicSummon = false
 event("UNIT_SPELLCAST_SENT", "player", "Passenger", "random", 698)
 event("UNIT_SPELLCAST_START", "player", "random", 698)
